@@ -1,0 +1,187 @@
+{
+  "goal": "实现 .agents/skills/plan：JSON 计划前置核验技能",
+  "markdown": "# 实现 .agents/skills/plan\n\n> 本计划由 plan 技能自身撰写并核验——用工具规划工具本身。计划源是 JSON，证据指向本技能代码。\n\n## 目标\n\n建立一套「AI 写 JSON 计划、机器核验、人类看 Markdown」的前置规划技能：计划源是声明式 JSON，核验通过后导出计划自带的 Markdown 终版给人类审核。\n\n## 架构\n\n`JSON 计划 → pydantic model_validate_json → 证据核验 → 策略评估器 → blockers → 三态裁决 → Markdown`\n\n## 模块职责\n\n- `plan_model.py`：pydantic v2 数据模型。`Plan(goal, markdown, claims)`，`Claim(needs_human)`，五种证据按 `kind` discriminator 分派。\n- `plan_core.py`：JSON 解析、路径边界、证据核验、planHash、统一 blockers、三态裁决、`render_plan` 原样导出。\n- `policy.py`：`PolicyEvaluator` 协议，`NoOpEvaluator` 基线与 `CedarEvaluator` 内核，附 `build_request`。\n- `plan_cli.py`：唯一入口 `verify`，参数、I/O、退出码，默认启用 Cedar。\n- `tests/`：pytest 覆盖解析、字段校验、证据核验、三态、导出时机与 Cedar 红线。\n- `SKILL.md` / `design/plan_verify.md`：规范与设计稿。\n- `.agents/policies/*.cedar`：Cedar 策略源文件，独立版本化。\n\n## 三态语义\n\n- `verified`：blockers 为空且无 `needs_human` → 导出 Markdown，退出码 `0`\n- `confuse`：存在 `needs_human` 断言 → 不算错误，正常导出，退出码 `0`\n- `block`：存在 blocker（证据失效或 Cedar deny）→ 不落盘，退出码 `1`，AI 重写\n\n## 关键约束\n\n- 不使用 `eval` / AST 解释器；pydantic 直接读 JSON\n- 不导出中间核验报告；机器直接处理 JSON\n- 导出的 Markdown 就是计划里的 `markdown` 字段，程序不附加任何内容\n- 路径必须工作区内相对，`resolve()` + `is_relative_to()`\n- Cedar 进程内调用，无 server\n\n## 验收标准\n\npytest 全绿；证据全真 `verified`、伪造证据 `block`、`needs_human` 为 `confuse`；Cedar 支付模块红线 `block` 且带 policy ID；`block` 不落盘。",
+  "claims": [
+    {
+      "statement": "计划源是 JSON，pydantic 直接完成解析与字段校验",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_source.py",
+          "quote": "return Plan.model_validate_json(source)"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_model.py",
+          "quote": "class Plan(BaseModel):"
+        }
+      ],
+      "id": "S1",
+      "needs_human": false
+    },
+    {
+      "statement": "五种证据按 kind discriminator 分派，Claim 支持 needs_human",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_model.py",
+          "quote": "EvidenceKind = Annotated["
+        },
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/scripts/plan_model.py",
+          "start": 15,
+          "end": null,
+          "quote": "kind: Literal[\"file\"] = \"file\""
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_model.py",
+          "quote": "needs_human: bool = False"
+        }
+      ],
+      "id": "S2",
+      "needs_human": false
+    },
+    {
+      "statement": "核心逻辑统一 blockers，保留路径边界与 Markdown 原样导出",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_core.py",
+          "quote": "blockers.extend(active_evaluator.evaluate(build_request(plan)))"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_source.py",
+          "quote": "def resolve_target(value: Any) -> Path | None:"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/plan_core.py",
+          "quote": "def render_plan(plan: Plan) -> str:"
+        }
+      ],
+      "id": "S3",
+      "needs_human": false
+    },
+    {
+      "statement": "策略层提供 NoOp 基线与 Cedar 内核，进程内调用无 server",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/policy.py",
+          "quote": "class NoOpEvaluator:"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/policy.py",
+          "quote": "class CedarEvaluator:"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/scripts/policy.py",
+          "quote": "result = is_authorized(auth_request, policies, entities)"
+        }
+      ],
+      "id": "S4",
+      "needs_human": false
+    },
+    {
+      "statement": "CLI 只有 verify 入口，默认启用 Cedar，block 不落盘",
+      "evidence": [
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/scripts/plan_cli.py",
+          "start": 21,
+          "end": null,
+          "quote": "verify_parser = subparsers.add_parser(\"verify\""
+        },
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/scripts/plan_cli.py",
+          "start": 28,
+          "end": null,
+          "quote": "report = verify_plan(plan, args.plan, evaluator=CedarEvaluator())"
+        },
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/scripts/plan_cli.py",
+          "start": 30,
+          "end": null,
+          "quote": "if report[\"verdict\"] == \"block\":"
+        }
+      ],
+      "id": "S5",
+      "needs_human": false
+    },
+    {
+      "statement": "支付模块红线以独立 .cedar 策略文件表达，带显式 policy ID",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/policies/no-payment-modification.cedar",
+          "quote": "forbid(principal, action == Action::\"modify\", resource)"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/policies/no-payment-modification.cedar",
+          "quote": "@id(\"no-payment-modification\")"
+        }
+      ],
+      "id": "S6",
+      "needs_human": false
+    },
+    {
+      "statement": "pytest 覆盖 JSON 解析与 Cedar 红线",
+      "evidence": [
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/tests/test_plan.py",
+          "quote": "def test_parse_plan_builds_models() -> None:"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/tests/test_plan.py",
+          "quote": "def test_cedar_evaluator_denies_payment(tmp_path: Path) -> None:"
+        },
+        {
+          "kind": "symbol",
+          "path": ".agents/skills/plan/tests/test_plan.py",
+          "quote": "def test_cli_cedar_redline_blocks(tmp_path: Path) -> None:"
+        }
+      ],
+      "id": "S7",
+      "needs_human": false
+    },
+    {
+      "statement": "技能规范与设计稿定义工作流、输入模型与验收标准",
+      "evidence": [
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/SKILL.md",
+          "start": 10,
+          "end": null,
+          "quote": "AI 只写 JSON 计划，人类只看导出的 Markdown"
+        },
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/design/plan_verify.md",
+          "start": 11,
+          "end": null,
+          "quote": "输入模型：JSON plan"
+        },
+        {
+          "kind": "lines",
+          "path": ".agents/skills/plan/design/plan_verify.md",
+          "start": 76,
+          "end": null,
+          "quote": "验收标准"
+        }
+      ],
+      "id": "S8",
+      "needs_human": false
+    }
+  ],
+  "meta": {}
+}
