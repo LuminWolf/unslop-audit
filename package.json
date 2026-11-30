@@ -4,9 +4,11 @@
   "private": true,
   "description": "",
   "scripts": {
-    "build": "pnpm --filter slop-audit build",
-    "test": "pnpm --filter slop-audit test",
-    "lint": "pnpm --filter slop-audit lint"
+    "build": "pnpm --filter @luminwolf/slop-audit build",
+    "test": "pnpm --filter @luminwolf/slop-audit test",
+    "lint": "pnpm --filter @luminwolf/slop-audit lint",
+    "audit": "pnpm --filter @luminwolf/slop-audit audit",
+    "lint:slop": "pnpm lint && pnpm --filter @luminwolf/slop-audit audit"
   },
   "keywords": [],
   "author": "",

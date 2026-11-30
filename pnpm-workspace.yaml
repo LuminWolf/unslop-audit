@@ -2,3 +2,8 @@ packages:
   - "src/slop-audit"
 allowBuilds:
   esbuild: true
+  tree-sitter: true
+  tree-sitter-css: true
+  tree-sitter-html: true
+  tree-sitter-javascript: true
+  tree-sitter-typescript: true
