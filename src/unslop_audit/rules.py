@@ -214,11 +214,11 @@ def build_rules():
                   dim_type, severity_medium, "全大写标签（NAVIGATION / PAID THIS MONTH）",
                   "改为 Sentence case（Navigation / Paid this month）"),
         make_rule("gradient-text",
-                  Matcher(r"\b(?:-webkit-text-fill-color|color)\s*:\s*transparent\b",
+                  Matcher(r"(?<![\w-])(?:-webkit-text-fill-color|color)\s*:\s*transparent\b",
                           guard=lambda text, match: not in_pseudo_element(text, match)),
                   dim_type, severity_critical, "渐变文字 (gradient text) — color:transparent",
                   "删除，用实色文字表达层级"),
-        make_rule("tw-gradient-text", ClassMatcher(r"\bbg-clip-text\b|\btext-clip\b"),
+        make_rule("tw-gradient-text", ClassMatcher(r"\bbg-clip-text\b"),
                   dim_type, severity_critical, "Tailwind gradient text（bg-clip-text）",
                   "删除，用实色"),
         make_rule("italic-emphasis", [
