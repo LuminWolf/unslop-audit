@@ -494,6 +494,22 @@ class FixedBuildTests(unittest.TestCase):
                for c in CASES if c.kind == "overreach" and RESULTS[c.id]]
         self.assertFalse(bad, "\n".join(bad))
 
+    def test_change_qualifiers_stay_with_their_metric(self):
+        """同比、环比可以放在数字前后，不能替相邻指标补充比较口径。"""
+        path = Path(_TMP) / "changes.html"
+        path.write_text(
+            "<span>+12%</span>\n"
+            "<span>同比 +3%</span>\n"
+            "<span>环比下降 -3.5%</span>\n"
+            "<span>+5% 同比</span>\n"
+            "<span>环比 +4%，收入 +8%</span>\n"
+            "<span>+2% vs last month</span>",
+            encoding="utf-8",
+        )
+        findings = AUDIT.scan_file(str(path))
+        self.assertEqual([f.line for f in findings if f.pattern == "unqualified-change"],
+                         [1, 5])
+
     def test_05_former_dead_rules_now_fire(self):
         """修复前的 6 个死规则用例，现在必须命中对应规则名。"""
         bad = []
