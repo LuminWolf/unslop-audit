@@ -610,6 +610,17 @@ class TSXTests(unittest.TestCase):
         ]
         self.assertEqual([f.line for f in findings], [3])
 
+    def test_tsx_style_declarations_are_independent(self):
+        """同一个 style 中只有 gap 偏离网格，交换顺序仍应定位到 gap。"""
+        path = Path(_TMP) / "style-pairs.tsx"
+        for props, line in [("padding: 12,\ngap: 13", 2), ("gap: 13,\npadding: 12", 1)]:
+            with self.subTest(props=props):
+                path.write_text("export const C = () => <div style={{ " + props + " }} />;",
+                                encoding="utf-8")
+                findings = AUDIT.scan_file(str(path))
+                self.assertEqual([(f.pattern, f.line) for f in findings],
+                                 [("css-gap-off-grid", line)])
+
     def test_14_tsx_line_numbers_in_range(self):
         """虚拟片段的行号必须落回源文件范围。"""
 
