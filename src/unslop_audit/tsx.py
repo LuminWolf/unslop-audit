@@ -189,7 +189,7 @@ def _resolve_pair(pair, source_bytes: bytes, bindings: dict) -> str | None:
         value = resolve_expr(resolved, source_bytes, bindings)
     if value is None:
         return None
-    return f"{prop}: {value}"
+    return f"{prop}: {value};"
 
 
 def _emit_jsx(node, source_bytes: bytes, byte_map: list[int],

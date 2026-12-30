@@ -129,8 +129,16 @@ def is_text_node_bang(text, match):
 
 
 def unqualified_change_guard(text, match):
-    following_text = text[match.end():match.end() + 60]
-    return not re.search(r"\bvs\b|compared|last\s+\w+|previous|同比|环比", following_text, re.I)
+    """只在当前指标内找比较口径，中文的同比、环比也常写在数字前。"""
+
+    boundary = r"[<>%|;；。，\n]"
+    before = text[max(0, match.start() - 60):match.start()]
+    after = text[match.end():match.end() + 60]
+    prefix = re.split(boundary, before)[-1]
+    suffix = re.split(boundary, after, maxsplit=1)[0]
+    if re.search(r"同比|环比", prefix):
+        return False
+    return not re.search(r"\bvs\b|compared|last\s+\w+|previous|同比|环比", suffix, re.I)
 
 
 def number_format_guard(text, match):

@@ -123,6 +123,19 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("PASS", clean.stderr)
         self.assertIsInstance(json.loads(clean.stdout), dict)
 
+    def test_transparent_controls_and_clipped_text_pass_critical_gate(self):
+        """透明背景、透明边框和溢出裁剪都不是渐变文字。"""
+        target = Path(_TMP) / "plain-controls.html"
+        target.write_text(
+            '<style>.cell { background-color: transparent; border-color: transparent; }</style>\n'
+            '<span class="cell overflow-hidden text-clip">营业收入</span>\n'
+            '<span class="md:text-clip">营业成本</span>',
+            encoding="utf-8",
+        )
+        result, _ = run_cli(target, "--json", "--fail-on", "critical")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["findings"], [])
+
     def test_06_csv_columns_and_rows(self):
         """CSV 输出列固定，行数与 JSON finding 数一致，字段非空。"""
 

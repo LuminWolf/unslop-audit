@@ -494,6 +494,22 @@ class FixedBuildTests(unittest.TestCase):
                for c in CASES if c.kind == "overreach" and RESULTS[c.id]]
         self.assertFalse(bad, "\n".join(bad))
 
+    def test_change_qualifiers_stay_with_their_metric(self):
+        """同比、环比可以放在数字前后，不能替相邻指标补充比较口径。"""
+        path = Path(_TMP) / "changes.html"
+        path.write_text(
+            "<span>+12%</span>\n"
+            "<span>同比 +3%</span>\n"
+            "<span>环比下降 -3.5%</span>\n"
+            "<span>+5% 同比</span>\n"
+            "<span>环比 +4%，收入 +8%</span>\n"
+            "<span>+2% vs last month</span>",
+            encoding="utf-8",
+        )
+        findings = AUDIT.scan_file(str(path))
+        self.assertEqual([f.line for f in findings if f.pattern == "unqualified-change"],
+                         [1, 5])
+
     def test_05_former_dead_rules_now_fire(self):
         """修复前的 6 个死规则用例，现在必须命中对应规则名。"""
         bad = []
@@ -593,6 +609,17 @@ class TSXTests(unittest.TestCase):
             if f.pattern == "css-spacing-off-grid"
         ]
         self.assertEqual([f.line for f in findings], [3])
+
+    def test_tsx_style_declarations_are_independent(self):
+        """同一个 style 中只有 gap 偏离网格，交换顺序仍应定位到 gap。"""
+        path = Path(_TMP) / "style-pairs.tsx"
+        for props, line in [("padding: 12,\ngap: 13", 2), ("gap: 13,\npadding: 12", 1)]:
+            with self.subTest(props=props):
+                path.write_text("export const C = () => <div style={{ " + props + " }} />;",
+                                encoding="utf-8")
+                findings = AUDIT.scan_file(str(path))
+                self.assertEqual([(f.pattern, f.line) for f in findings],
+                                 [("css-gap-off-grid", line)])
 
     def test_14_tsx_line_numbers_in_range(self):
         """虚拟片段的行号必须落回源文件范围。"""
